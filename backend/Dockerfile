@@ -26,8 +26,10 @@ RUN apk add --no-cache tini wget \
 
 COPY --from=builder --chown=app:app /app/node_modules ./node_modules
 COPY --from=builder --chown=app:app /app/dist ./dist
+# db/migrations are kept as plain .sql files (read at runtime by the migrator)
 COPY --from=builder --chown=app:app /app/src/db/migrations ./dist/db/migrations
-COPY --from=builder --chown=app:app /app/src/i18n/locales ./dist/i18n/locales
+# i18n locales are inlined as TS modules in src/i18n/locales.ts → already
+# bundled into dist/ by `npm run build`. No separate copy needed.
 
 USER app
 EXPOSE 4000
