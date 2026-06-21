@@ -1,0 +1,16 @@
+{
+  "name": "mini-health-tracker",
+  "version": "1.0.0",
+  "description": "Docker öğrenme amaçlı basit sağlık takip uygulaması (Express + PostgreSQL)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "pg": "^8.13.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
