@@ -1,0 +1,191 @@
+{
+  "app": {
+    "name": "Health Tracker",
+    "tagline": "Kişisel sağlık takibin"
+  },
+  "nav": {
+    "dashboard": "Panel",
+    "records": "Kayıtlar",
+    "importExport": "İçe / Dışa Aktar",
+    "profile": "Profil",
+    "settings": "Ayarlar",
+    "logout": "Çıkış"
+  },
+  "theme": {
+    "toggle": "Tema değiştir",
+    "light": "Açık",
+    "dark": "Koyu",
+    "system": "Sistem"
+  },
+  "auth": {
+    "login": "Giriş yap",
+    "loginTitle": "Tekrar hoş geldin",
+    "loginSubtitle": "Devam etmek için giriş yap",
+    "register": "Kayıt ol",
+    "registerTitle": "Hesap oluştur",
+    "registerSubtitle": "Sağlık yolculuğunu takip etmeye başla",
+    "email": "E-posta",
+    "password": "Parola",
+    "newPassword": "Yeni parola",
+    "confirmPassword": "Parolayı onayla",
+    "displayName": "Ad Soyad",
+    "passwordHint": "En az 8 karakter, bir harf ve bir rakam",
+    "forgotPassword": "Parolanı mı unuttun?",
+    "forgotTitle": "Parolanı sıfırla",
+    "forgotSubtitle": "E-postanı gir, sana bir sıfırlama bağlantısı gönderelim",
+    "sendResetLink": "Sıfırlama bağlantısı gönder",
+    "checkInbox": "E-postanı kontrol et",
+    "resetEmailSent": "Sıfırlama bağlantısı gönderildi",
+    "resetEmailSentHelp": "E-postana gelen bağlantıya tıkla ve yeni parolanı belirle. Birkaç dakika içinde gelmezse spam'i kontrol et.",
+    "backToLogin": "Girişe dön",
+    "resetTitle": "Yeni parola belirle",
+    "resetSubtitle": "Güçlü bir parola seç",
+    "resetPassword": "Parolayı sıfırla",
+    "passwordReset": "Parolan sıfırlandı, giriş yapabilirsin",
+    "invalidResetLink": "Geçersiz sıfırlama bağlantısı",
+    "requestNewLink": "Yeni bağlantı iste",
+    "noAccount": "Hesabın yok mu?",
+    "hasAccount": "Zaten hesabın var mı?",
+    "welcomeBack": "Tekrar hoş geldin, {{name}}!",
+    "welcomeNew": "Hoş geldin, {{name}}!",
+    "loggedOut": "Çıkış yapıldı",
+    "logout": "Çıkış",
+    "passwordTooShort": "Parola en az 8 karakter olmalı",
+    "passwordsMismatch": "Parolalar eşleşmiyor"
+  },
+  "health": {
+    "ok": "API çalışıyor",
+    "error": "API'ye ulaşılamıyor",
+    "checking": "Kontrol ediliyor…"
+  },
+  "dashboard": {
+    "welcome": "Merhaba, {{name}}",
+    "placeholder": "Bu Faz 2 — Authentication hazır. Bundan sonra gelecekler:",
+    "phase1": "Faz 1 — Çoklu-kullanıcı altyapı, reverse proxy, healthcheck'ler ✓",
+    "phase2": "Faz 2 — JWT auth, refresh rotation, parola sıfırlama ✓",
+    "phase3": "Faz 3 — Kayıt CRUD + kategoriler + arama/filtre",
+    "phase4": "Faz 4 — Dashboard, BMI gauge, kilo trendi, KPI'lar",
+    "kpi": {
+      "latestWeight": "Son kilo ({{unit}})",
+      "avgWeight": "Ortalama ({{unit}})",
+      "avgHint": "Son {{range}} gün",
+      "weightChange": "Değişim ({{unit}})"
+    },
+    "trends": {
+      "title": "Trend",
+      "weight": "Kilo"
+    },
+    "bmi": {
+      "title": "BMI"
+    },
+    "distribution": {
+      "title": "Kategori dağılımı"
+    },
+    "quickActions": "Hızlı işlemler",
+    "noData": "Bu aralıkta veri yok"
+  },
+  "records": {
+    "title": "Kayıtlarım",
+    "addNew": "Yeni kayıt",
+    "editTitle": "Kaydı düzenle",
+    "newTitle": "Yeni kayıt",
+    "columns": {
+      "date": "Tarih",
+      "category": "Kategori",
+      "height": "Boy (cm)",
+      "weight": "Kilo (kg)",
+      "bmi": "BMI",
+      "notes": "Notlar"
+    },
+    "filters": {
+      "search": "Ara…",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "category": "Kategori",
+      "allCategories": "Tüm kategoriler",
+      "sort": "Sıralama",
+      "sortDesc": "En yeni önce",
+      "sortAsc": "En eski önce",
+      "clear": "Temizle"
+    },
+    "empty": "Henüz kayıt yok. İlk kaydını ekle!",
+    "loading": "Kayıtlar yükleniyor…",
+    "bulk": {
+      "selectedCount_one": "{{count}} kayıt seçildi",
+      "selectedCount_other": "{{count}} kayıt seçildi",
+      "deleteSelected": "Seçilenleri sil",
+      "confirmDelete": "Seçilen kayıtları silmek istediğinden emin misin?",
+      "confirmDeleteOne": "Bu kaydı silmek istediğinden emin misin?"
+    },
+    "page": "Sayfa {{page}} / {{total}}",
+    "pageSize": "Sayfa başına",
+    "saveSuccess": "Kayıt kaydedildi",
+    "deleteSuccess": "Kayıt silindi",
+    "deleteSuccessMulti_one": "{{count}} kayıt silindi",
+    "deleteSuccessMulti_other": "{{count}} kayıt silindi",
+    "bmiAuto": "BMI otomatik hesaplanır",
+    "form": {
+      "date": "Tarih",
+      "height": "Boy (cm)",
+      "weight": "Kilo (kg)",
+      "category": "Kategori",
+      "noCategory": "Kategorisiz",
+      "notes": "Notlar",
+      "notesPlaceholder": "Bu kayıtla ilgili notlar…",
+      "save": "Kaydet",
+      "cancel": "İptal",
+      "saving": "Kaydediliyor…"
+    },
+    "bmiCategory": {
+      "underweight": "Zayıf",
+      "normal": "Normal",
+      "overweight": "Kilolu",
+      "obese": "Obez"
+    }
+  },
+  "categories": {
+    "title": "Kategoriler",
+    "addNew": "Yeni kategori",
+    "name": "Ad",
+    "color": "Renk",
+    "icon": "İkon",
+    "empty": "Henüz kategori yok",
+    "seedHelp": "İlk kayıtla birlikte varsayılan kategoriler oluşturuldu.",
+    "deleteConfirm": "Bu kategoriyi silmek istediğinden emin misin? Bağlı kayıtlar kategorisiz kalır.",
+    "defaultChip": "Varsayılan"
+  },
+  "importExport": {
+    "exportTitle": "Dışa aktar",
+    "exportHelp": "Tüm kayıtlarını CSV veya JSON olarak indir. Tarih aralığı verirsen sadece o aralıktaki kayıtlar indirilir.",
+    "exportButton": "İndir",
+    "format": "Format",
+    "importTitle": "İçe aktar",
+    "importHelp": "Önceden dışa aktarılmış bir CSV veya JSON dosyasını yükle. Kategori adı yeni ise otomatik oluşturulur.",
+    "mode": "Mod",
+    "modeMerge": "Birleştir (mevcut kayıtları koru, çakışanları güncelle)",
+    "modeReplace": "Değiştir (önce tüm kayıtlarını sil)",
+    "replaceWarning": "Dikkat: Bu mod tüm mevcut kayıtlarını kalıcı olarak siler.",
+    "dropzone": "Dosyayı buraya sürükle veya seçmek için tıkla",
+    "dropzoneHint": "CSV veya JSON — en fazla 5 MB",
+    "importButton": "Yükle",
+    "importSuccess": "{{imported}} kayıt içe aktarıldı",
+    "importPartial": "{{imported}} içe aktarıldı, {{errors}} satır hatalı",
+    "resultSummary": "Mod: {{mode}} · Geçerli: {{valid}} · İçe aktarılan: {{imported}} · Hata: {{errors}}",
+    "errorsTitle": "Hatalar"
+  },
+  "errors": {
+    "notFound": "Aradığın sayfa bulunamadı.",
+    "goHome": "Ana sayfaya dön"
+  },
+  "common": {
+    "loading": "Yükleniyor…",
+    "save": "Kaydet",
+    "cancel": "İptal",
+    "delete": "Sil",
+    "edit": "Düzenle",
+    "yes": "Evet",
+    "no": "Hayır",
+    "back": "Geri",
+    "close": "Kapat"
+  }
+}

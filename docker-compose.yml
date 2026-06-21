@@ -1,54 +1,196 @@
-# ---- Mini Health Tracker - Docker Compose ----
-# Tek komutla çalıştırmak için:  docker compose up -d
-# Durdurmak için:                  docker compose down
-# Verileri SİLEREK durdurmak için: docker compose down -v
+# =====================================================
+# Health Tracker — Multi-service Production-grade Stack
+# =====================================================
+# Five services:
+#   - nginx      (reverse proxy, only host port exposure)
+#   - frontend   (React SPA static files via internal nginx)
+#   - backend    (Express + TypeScript API)
+#   - db         (PostgreSQL 16)
+#   - redis      (optional cache / rate-limit backend)
 #
-# Bu dosya iki servis tanımlar:
-#   1) db    → PostgreSQL 16 (kalıcı veri burada yaşar)
-#   2) app   → Express uygulaması (db servisine bağlanır)
+# Two networks:
+#   - app_net    : nginx <-> frontend, nginx <-> backend
+#   - data_net   : backend <-> db, backend <-> redis (internal — no internet)
+# =====================================================
 
 services:
-  # ---- PostgreSQL Veritabanı ----
+  # ----------------------------------------------------------------------
+  # PostgreSQL — only on data_net, not exposed to host
+  # ----------------------------------------------------------------------
   db:
     image: postgres:16-alpine
-    container_name: mini-health-tracker-db
+    container_name: ht-db
+    restart: unless-stopped
     environment:
-      # İlk çalıştırmada Postgres bu bilgilerle kullanıcı ve veritabanı oluşturur.
-      POSTGRES_USER: health
-      POSTGRES_PASSWORD: healthpass
-      POSTGRES_DB: healthdb
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
-      # Postgres verilerini volume'da tut; container silinse bile kaybolmasın.
-      - postgres-data:/var/lib/postgresql/data
-    # Postgres hazır mı kontrolü. App servisi buna bağımlı olacak.
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U health -d healthdb"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - data_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ----------------------------------------------------------------------
+  # Redis — only on data_net, optional in dev (backend falls back to memory)
+  # ----------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: ht-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: unless-stopped
+    networks:
+      - data_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-  # ---- Express Uygulaması ----
-  app:
-    build: .
-    container_name: mini-health-tracker
-    ports:
-      - "3000:3000"
+  # ----------------------------------------------------------------------
+  # Backend — Express + TypeScript API
+  # ----------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ht-backend
+    restart: unless-stopped
+    env_file: .env
     environment:
-      # Compose içindeki servisler arası DNS çözümlemesi sayesinde
-      # "db" host adı doğrudan Postgres container'ına çözünür.
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: health
-      DB_PASSWORD: healthpass
-      DB_NAME: healthdb
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
     depends_on:
       db:
-        # Postgres "healthy" olmadan app başlamasın; race condition'ı önler.
         condition: service_healthy
-    restart: unless-stopped
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 3 -O /dev/null http://127.0.0.1:4000/api/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - app_net
+      - data_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-# ---- Volume Tanımları ----
+  # ----------------------------------------------------------------------
+  # Frontend — React SPA, served by internal nginx
+  # ----------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ht-frontend
+    restart: unless-stopped
+    # Healthcheck overridden in compose (Dockerfile-level healthcheck was being
+    # cached stale under Docker Desktop WSL2 backend).
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 3 -O /dev/null http://127.0.0.1/_health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    networks:
+      - app_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ----------------------------------------------------------------------
+  # Nginx — only host port exposure. Public entry point.
+  # ----------------------------------------------------------------------
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: ht-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      # - "443:443"   # uncomment when TLS certs are mounted
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 3 -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    networks:
+      - app_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# =====================================================
+# Volumes — only the database needs persistence
+# =====================================================
 volumes:
-  postgres-data:
-    name: mini-health-tracker-pgdata
+  pgdata:
+    name: ht-pgdata
+
+# =====================================================
+# Networks — internal flag prevents db/redis from reaching the internet
+# =====================================================
+networks:
+  app_net:
+    name: ht-app-net
+  data_net:
+    name: ht-data-net
+    internal: true

@@ -1,0 +1,8 @@
+Dockerfile
+.dockerignore
+.git
+.gitignore
+.vscode
+.idea
+*.md
+.DS_Store

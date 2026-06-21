@@ -1,0 +1,191 @@
+{
+  "app": {
+    "name": "Health Tracker",
+    "tagline": "Your personal health journal"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "records": "Records",
+    "importExport": "Import / Export",
+    "profile": "Profile",
+    "settings": "Settings",
+    "logout": "Sign out"
+  },
+  "theme": {
+    "toggle": "Toggle theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "auth": {
+    "login": "Sign in",
+    "loginTitle": "Welcome back",
+    "loginSubtitle": "Sign in to continue",
+    "register": "Sign up",
+    "registerTitle": "Create your account",
+    "registerSubtitle": "Start tracking your health journey",
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "displayName": "Display name",
+    "passwordHint": "At least 8 characters, one letter and one digit",
+    "forgotPassword": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your email and we'll send a reset link",
+    "sendResetLink": "Send reset link",
+    "checkInbox": "Check your inbox",
+    "resetEmailSent": "Reset link sent",
+    "resetEmailSentHelp": "Click the link in your email to set a new password. If it doesn't arrive in a few minutes, check your spam folder.",
+    "backToLogin": "Back to sign in",
+    "resetTitle": "Set a new password",
+    "resetSubtitle": "Choose a strong password",
+    "resetPassword": "Reset password",
+    "passwordReset": "Password reset — you can now sign in",
+    "invalidResetLink": "Invalid reset link",
+    "requestNewLink": "Request a new link",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?",
+    "welcomeBack": "Welcome back, {{name}}!",
+    "welcomeNew": "Welcome, {{name}}!",
+    "loggedOut": "Signed out",
+    "logout": "Sign out",
+    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordsMismatch": "Passwords don't match"
+  },
+  "health": {
+    "ok": "API is up",
+    "error": "Cannot reach API",
+    "checking": "Checking…"
+  },
+  "dashboard": {
+    "welcome": "Hello, {{name}}",
+    "placeholder": "This is Phase 2 — Authentication done. Coming up next:",
+    "phase1": "Phase 1 — Multi-user foundation, reverse proxy, healthchecks ✓",
+    "phase2": "Phase 2 — JWT auth, refresh rotation, password reset ✓",
+    "phase3": "Phase 3 — Records CRUD + categories + search/filter",
+    "phase4": "Phase 4 — Dashboard, BMI gauge, weight trend, KPIs",
+    "kpi": {
+      "latestWeight": "Latest weight ({{unit}})",
+      "avgWeight": "Average ({{unit}})",
+      "avgHint": "Last {{range}} days",
+      "weightChange": "Change ({{unit}})"
+    },
+    "trends": {
+      "title": "Trend",
+      "weight": "Weight"
+    },
+    "bmi": {
+      "title": "BMI"
+    },
+    "distribution": {
+      "title": "Category distribution"
+    },
+    "quickActions": "Quick actions",
+    "noData": "No data in this range"
+  },
+  "records": {
+    "title": "My records",
+    "addNew": "New record",
+    "editTitle": "Edit record",
+    "newTitle": "New record",
+    "columns": {
+      "date": "Date",
+      "category": "Category",
+      "height": "Height (cm)",
+      "weight": "Weight (kg)",
+      "bmi": "BMI",
+      "notes": "Notes"
+    },
+    "filters": {
+      "search": "Search…",
+      "from": "From",
+      "to": "To",
+      "category": "Category",
+      "allCategories": "All categories",
+      "sort": "Sort",
+      "sortDesc": "Newest first",
+      "sortAsc": "Oldest first",
+      "clear": "Clear"
+    },
+    "empty": "No records yet. Add your first one!",
+    "loading": "Loading records…",
+    "bulk": {
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected",
+      "deleteSelected": "Delete selected",
+      "confirmDelete": "Are you sure you want to delete the selected records?",
+      "confirmDeleteOne": "Are you sure you want to delete this record?"
+    },
+    "page": "Page {{page}} / {{total}}",
+    "pageSize": "Per page",
+    "saveSuccess": "Record saved",
+    "deleteSuccess": "Record deleted",
+    "deleteSuccessMulti_one": "{{count}} record deleted",
+    "deleteSuccessMulti_other": "{{count}} records deleted",
+    "bmiAuto": "BMI is auto-calculated",
+    "form": {
+      "date": "Date",
+      "height": "Height (cm)",
+      "weight": "Weight (kg)",
+      "category": "Category",
+      "noCategory": "No category",
+      "notes": "Notes",
+      "notesPlaceholder": "Notes about this record…",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saving": "Saving…"
+    },
+    "bmiCategory": {
+      "underweight": "Underweight",
+      "normal": "Normal",
+      "overweight": "Overweight",
+      "obese": "Obese"
+    }
+  },
+  "categories": {
+    "title": "Categories",
+    "addNew": "New category",
+    "name": "Name",
+    "color": "Color",
+    "icon": "Icon",
+    "empty": "No categories yet",
+    "seedHelp": "Default categories were created with your first record.",
+    "deleteConfirm": "Are you sure you want to delete this category? Records using it will become uncategorized.",
+    "defaultChip": "Default"
+  },
+  "importExport": {
+    "exportTitle": "Export",
+    "exportHelp": "Download all your records as CSV or JSON. Provide a date range to export a subset.",
+    "exportButton": "Download",
+    "format": "Format",
+    "importTitle": "Import",
+    "importHelp": "Upload a previously exported CSV or JSON file. New category names are created automatically.",
+    "mode": "Mode",
+    "modeMerge": "Merge (keep existing, update conflicts)",
+    "modeReplace": "Replace (delete all existing records first)",
+    "replaceWarning": "Warning: this mode permanently deletes all your existing records.",
+    "dropzone": "Drag a file here or click to choose",
+    "dropzoneHint": "CSV or JSON — up to 5 MB",
+    "importButton": "Upload",
+    "importSuccess": "{{imported}} records imported",
+    "importPartial": "{{imported}} imported, {{errors}} rows had errors",
+    "resultSummary": "Mode: {{mode}} · Valid: {{valid}} · Imported: {{imported}} · Errors: {{errors}}",
+    "errorsTitle": "Errors"
+  },
+  "errors": {
+    "notFound": "The page you're looking for couldn't be found.",
+    "goHome": "Go home"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "yes": "Yes",
+    "no": "No",
+    "back": "Back",
+    "close": "Close"
+  }
+}

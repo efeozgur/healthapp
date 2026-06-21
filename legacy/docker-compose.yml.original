@@ -1,0 +1,54 @@
+# ---- Mini Health Tracker - Docker Compose ----
+# Tek komutla çalıştırmak için:  docker compose up -d
+# Durdurmak için:                  docker compose down
+# Verileri SİLEREK durdurmak için: docker compose down -v
+#
+# Bu dosya iki servis tanımlar:
+#   1) db    → PostgreSQL 16 (kalıcı veri burada yaşar)
+#   2) app   → Express uygulaması (db servisine bağlanır)
+
+services:
+  # ---- PostgreSQL Veritabanı ----
+  db:
+    image: postgres:16-alpine
+    container_name: mini-health-tracker-db
+    environment:
+      # İlk çalıştırmada Postgres bu bilgilerle kullanıcı ve veritabanı oluşturur.
+      POSTGRES_USER: health
+      POSTGRES_PASSWORD: healthpass
+      POSTGRES_DB: healthdb
+    volumes:
+      # Postgres verilerini volume'da tut; container silinse bile kaybolmasın.
+      - postgres-data:/var/lib/postgresql/data
+    # Postgres hazır mı kontrolü. App servisi buna bağımlı olacak.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U health -d healthdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ---- Express Uygulaması ----
+  app:
+    build: .
+    container_name: mini-health-tracker
+    ports:
+      - "3000:3000"
+    environment:
+      # Compose içindeki servisler arası DNS çözümlemesi sayesinde
+      # "db" host adı doğrudan Postgres container'ına çözünür.
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: health
+      DB_PASSWORD: healthpass
+      DB_NAME: healthdb
+    depends_on:
+      db:
+        # Postgres "healthy" olmadan app başlamasın; race condition'ı önler.
+        condition: service_healthy
+    restart: unless-stopped
+
+# ---- Volume Tanımları ----
+volumes:
+  postgres-data:
+    name: mini-health-tracker-pgdata

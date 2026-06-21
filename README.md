@@ -1,370 +1,248 @@
-# Mini Health Tracker 🏥
+# Health Tracker
 
-**Amaç:** Bu küçük proje, Docker kavramlarını **uygulamalı olarak** öğretmek için hazırlanmıştır. Bir Node.js + Express + PostgreSQL uygulamasını Docker imajına dönüştürüp, **iki servisli (app + veritabanı)** bir mimariyi tek komutla ayağa kaldırmayı gösterir. Üretim kalitesinde bir uygulama değildir; **kod bilinçli olarak sade tutulmuştur** ki Docker'a odaklanabilesiniz.
+Çok kullanıcılı, public-deploy edilebilir kişisel sağlık takip uygulaması. Docker
+kavramlarını örnekleyen 5-servisli production-grade topoloji (nginx reverse
+proxy + frontend SPA + Express/TypeScript API + PostgreSQL + Redis) üzerine
+kurulu, JWT tabanlı auth, dashboard/analitik, CSV/JSON içe-dışa aktarma ve
+TR/EN i18n içerir.
+
+> English version: [README.en.md](README.en.md)
+>
+> Mimari detay: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+> Deploy rehberi: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ---
 
-## 🚀 Hızlı Başlangıç
+## İçindekiler
 
-Gereksinim: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (veya Docker Engine + Compose eklentisi).
+- [Hızlı başlangıç](#hızlı-başlangıç)
+- [Servisler ve portlar](#servisler-ve-portlar)
+- [Ortam değişkenleri](#ortam-değişkenleri)
+- [Geliştirme workflow'u](#geliştirme-workflowu)
+- [API referansı](#api-referansı)
+- [Güvenlik notları](#güvenlik-notları)
+- [Yapılan Docker özellikleri](#yapılan-docker-özellikleri)
+- [Roadmap](#roadmap)
+
+---
+
+## Hızlı başlangıç
+
+Gereksinimler: Docker 24+ ve Docker Compose v2.
 
 ```bash
-docker compose up -d
+git clone <repo>
+cd dockerogren
+
+# 1) Ortam dosyasını oluştur ve düzenle
+cp .env.example .env
+# JWT_ACCESS_SECRET üret:
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+# Ürettiğin değeri .env içine yapıştır.
+
+# 2) Stack'i ayağa kaldır
+docker compose up -d --build
+
+# 3) Tüm servisler "healthy" olunca:
+docker compose ps
+curl -s http://localhost/api/healthz
+# {"status":"ok","uptime":12.3}
+
+# Tarayıcıdan http://localhost/ → Kayıt ekranı
 ```
 
-Tarayıcıdan açın: **http://localhost:3000**
+İlk kullanıcıyı UI'dan `Sign up` ile oluştur. Kayıt sırasında varsayılan
+kategoriler (General, Sport, Sleep, Blood Pressure) otomatik seed'lenir.
 
-Durdurmak için:
+---
+
+## Servisler ve portlar
+
+| Servis    | Host port | İç port  | Ağ            | Notlar                                       |
+|-----------|-----------|----------|---------------|----------------------------------------------|
+| nginx     | 80, 443   | 80       | app_net       | Tek public giriş noktası, TLS-ready          |
+| frontend  | —         | 80       | app_net       | Built static SPA + internal nginx            |
+| backend   | —         | 4000     | app_net+data  | Express API                                  |
+| postgres  | —         | 5432     | **data_net** (internal) | Hiçbir host port'a açılmaz          |
+| redis     | —         | 6379     | **data_net** (internal) | Rate-limit + cache, in-memory fallback var |
+
+`data_net: { internal: true }` → DB ve Redis internete çıkamaz. Tek dış bağlantı
+nginx üzerinden gelir.
+
+---
+
+## Ortam değişkenleri
+
+| Değişken | Zorunlu | Varsayılan | Açıklama |
+|----------|---------|-----------|----------|
+| `POSTGRES_USER` | ✓ | — | DB kullanıcı adı |
+| `POSTGRES_PASSWORD` | ✓ | — | **Güçlü parola** |
+| `POSTGRES_DB` | ✓ | — | DB adı |
+| `JWT_ACCESS_SECRET` | ✓ | — | En az 32 byte, base64url veya hex. **Üret, commit etme.** |
+| `BCRYPT_ROUNDS` | — | 12 | 10-14 arası önerilir. Küçük VM'lerde 10. |
+| `JWT_ACCESS_TTL` | — | `15m` | Access token ömrü |
+| `REFRESH_TTL_DAYS` | — | 7 | Refresh token ömrü |
+| `CORS_ORIGINS` | — | `http://localhost,http://localhost:5173` | Virgülle ayrılmış origin listesi |
+| `COOKIE_SECURE` | — | `true` | Prod'da `true`. Dev/HTTP'de `false`. |
+| `COOKIE_DOMAIN` | — | `` | Boş = current host. Cross-subdomain için `.example.com`. |
+| `RATE_LIMIT_MAX` | — | 100 | 15 dk pencerede global istek limiti |
+| `RATE_LIMIT_WINDOW_MS` | — | 900000 | 15 dakika |
+| `REDIS_URL` | — | opsiyonel | Boşsa backend in-memory limiter kullanır |
+| `LOG_LEVEL` | — | `info` | `fatal\|error\|warn\|info\|debug\|trace` |
+| `APP_PUBLIC_URL` | — | `http://localhost` | Reset e-postalarındaki link kökü |
+
+> `.env` repoya commit edilmez (`.gitignore`'da). Üretimde secret manager veya
+> `docker compose --env-file` kullan.
+
+---
+
+## Geliştirme workflow'u
+
+Backend ve frontend ayrı `npm` script'leri ile lokalde de çalışır.
+
+### Backend (lokal)
 
 ```bash
-docker compose down         # container'ları siler ama veriyi KORUR
-docker compose down -v      # hem container'ları hem volume'u siler (veri de gider)
+cd backend
+npm install
+DATABASE_URL=postgres://localhost:5432/x \
+JWT_ACCESS_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))") \
+npm run dev
+# http://localhost:4000/api/healthz
 ```
 
-Logları izlemek için:
+### Frontend (lokal)
 
 ```bash
-docker compose logs -f app   # sadece uygulama logları
-docker compose logs -f db    # sadece postgres logları
+cd frontend
+npm install
+npm run dev
+# http://localhost:5173 (Vite proxy → :4000)
 ```
 
-PostgreSQL'e bağlanmak için (isteğe bağlı):
+### Testler
 
 ```bash
-docker compose exec db psql -U health -d healthdb
-# çıkmak için: \q
+# Backend
+cd backend && npm test       # 21 Jest testi
+
+# Frontend
+cd frontend && npm test      # 15 Vitest testi
 ```
 
----
-
-## 🧱 Proje Yapısı
-
-```
-dockerogren/
-├── Dockerfile              # Uygulama imajı (Node.js 20 Alpine)
-├── docker-compose.yml      # İki servis + volume tanımı (app + db)
-├── package.json            # Node bağımlılıkları
-├── server.js               # Express + PostgreSQL (pg)
-├── public/                 # Frontend (HTML + CSS + Vanilla JS)
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-└── README.md
-```
-
----
-
-## 🧩 Mimari: İki Servis, Tek `docker compose up`
-
-Bu projede artık **iki container** birlikte çalışır:
-
-```
-┌──────────────────────┐        ┌──────────────────────┐
-│  app (Node/Express)  │ ─────▶ │  db (PostgreSQL 16)  │
-│  localhost:3000      │        │  port 5432 (iç ağ)   │
-└──────────────────────┘        └──────────────────────┘
-        │                                  │
-        │        volume: postgres-data     │
-        └──────────────────────────────────┘
-                  (kalıcı veri)
-```
-
-- `app` → bizim yazdığımız Express sunucusu (3000 portu host'a açık).
-- `db` → Postgres 16 Alpine imajı (5432 portu **yalnızca compose iç ağında**, host'a açık değil).
-- `app`, `db`'ye `DB_HOST=db` üzerinden DNS ile bağlanır (Compose, servis isimlerini otomatik çözer).
-
----
-
-## 📚 Docker Kavramları ve Bu Projede Nasıl Kullanıldıkları
-
-### 1) Docker Image nedir?
-
-**Image**, bir uygulamanın çalışması için gereken **her şeyin paketlenmiş halidir**: işletim sistemi katmanı, runtime (ör. Node.js), kütüphaneler, uygulama kodu.
-
-- Image'ler **salt okunur** (immutable) katmanlardan oluşur.
-- Bir image'dan istenildiği kadar **container** başlatılabilir (her biri aynı kalıba sahip bağımsız çalışan örneklerdir).
-- Image'ler genelde bir **registry**'de (Docker Hub, GHCR vb.) saklanır ve `docker pull` ile indirilir.
-
-**Bu projede iki farklı image kullanılır:**
-
-- `app` → **Bu projede yazılı** `Dockerfile`'dan build edilir. Node 20 Alpine tabanlıdır.
-- `db` → Docker Hub'dan **doğrudan çekilir**: `postgres:16-alpine`. Bunun için Dockerfile yazmaya gerek yok; `image:` anahtarına yazmak yeterli.
-
-İmajı build edip görmek için:
+### Tek servis rebuild
 
 ```bash
-docker compose build          # tüm servislerin image'larını build eder
-docker images                 # indirilen ve build edilen imajları listeler
-docker history mini-health-tracker-app   # app imajının katmanları
+docker compose build backend
+docker compose up -d backend
 ```
 
 ---
 
-### 2) Docker Container nedir?
+## API referansı
 
-**Container**, bir image'ın **çalışan örneğidir**. Image bir sınıf tanımıysa, container o sınıftan yaratılmış bir nesnedir.
+Tüm yanıtlar `{ data, meta?, error? }` envelope'ında. `Accept-Language` header'ı
+ile hata mesajları `tr` veya `en` döner.
 
-- Her container kendi dosya sistemine, process alanına ve ağ arayüzüne sahiptir (izole çalışır).
-- Container **geçicidir** (ephemeral): durdurup sildiğinizde içindeki dosyalar (volume'a bağlanmayanlar) kaybolur.
+### Public
 
-**Bu projede:**
+| Method | Path | Notlar |
+|--------|------|--------|
+| GET | `/api/healthz` | Liveness |
+| GET | `/api/readyz` | DB bağlantı kontrolü |
 
-`docker compose up -d` komutu:
+### Auth (rate-limited: 5/15dk)
 
-1. Yoksa `app` imajını build eder ve `db` imajını pull eder.
-2. İki **container** oluşturur ve başlatır.
-3. Arka planda (`-d`) çalışmaya devam eder.
+| Method | Path | Body | Açıklama |
+|--------|------|------|----------|
+| POST | `/api/auth/register` | `{ email, password, displayName, locale? }` | Yeni hesap, otomatik login |
+| POST | `/api/auth/login` | `{ email, password }` | Access token + httpOnly refresh cookie |
+| POST | `/api/auth/refresh` | (cookie) | Refresh rotation; eski token revoke |
+| POST | `/api/auth/logout` | (cookie) | Refresh token revoke |
+| POST | `/api/auth/forgot` | `{ email }` | Reset linki (eğer SMTP yoksa response'da döner) |
+| POST | `/api/auth/reset` | `{ token, newPassword }` | Single-use reset |
+| GET 🔒 | `/api/auth/me` | — | Mevcut kullanıcı |
+| POST 🔒 | `/api/auth/me/password` | `{ currentPassword, newPassword }` | Parola değiştir |
 
-Container'larla etkileşim:
+### Records 🔒
 
-```bash
-docker compose ps                   # compose servislerini listele
-docker ps -a                        # tüm container'ları (durmuş olanlar dahil) listele
-docker compose logs -f app          # uygulama logları
-docker compose logs -f db           # postgres logları
-docker compose exec app sh          # uygulama container'ına gir
-docker compose exec db psql -U health -d healthdb   # postgres shell'i
-docker compose stop                 # durdur (container'lar durur, silinmez)
-docker compose down                 # sil (volume'lar KALIR)
-```
+| Method | Path | Body / Query |
+|--------|------|--------------|
+| GET | `/api/records` | `?page=1&pageSize=20&q=&from=&to=&categoryId=&sort=date_desc` |
+| GET | `/api/records/:id` | — |
+| POST | `/api/records` | `{ recordDate, heightCm?, weightKg?, categoryId?, metrics?, notes? }` |
+| PATCH | `/api/records/:id` | Kısmi güncelleme |
+| DELETE | `/api/records/:id` | — |
+| POST | `/api/records/bulk-delete` | `{ ids: number[] }` |
 
-Port yönlendirme: `docker-compose.yml`'deki
+### Categories 🔒 · Users 🔒 · Analytics 🔒 · Import/Export 🔒
 
-```yaml
-ports:
-  - "3000:3000"
-```
-
-satırı, `app` container'ının 3000 portunu **host makinenin 3000 portuna** bağlar. Bu sayede `localhost:3000` ile uygulamaya ulaşırız.
-
-`db` servisinde `ports:` olmadığına dikkat edin — Postgres yalnızca compose iç ağından erişilebilir, host'a açılmaz. Bu **güvenli varsayılan** davranıştır.
-
----
-
-### 3) Docker Volume nedir?
-
-Container'lar varsayılan olarak **geçici** dosya sistemine sahiptir; container silindiğinde içindeki yazılmış dosyalar da gider. **Kalıcı veri** istiyorsak **volume** kullanırız.
-
-Volume, Docker'ın host makinede yönettiği **isimlendirilmiş bir disk alanıdır**. Container'a bağlandığında, container bu dizine yazılan her şey volume'da tutulur.
-
-**Bu projede:**
-
-Postgres, verilerini `/var/lib/postgresql/data` altında tutar. Bu yol, compose dosyasında bir volume'a bağlanmış:
-
-```yaml
-services:
-  db:
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-
-volumes:
-  postgres-data:
-    name: mini-health-tracker-pgdata
-```
-
-Bu ne demek?
-
-- `db` container'ı Postgres dosyalarını aslında `postgres-data` isimli volume'un içinde tutar.
-- Container'ı silip (`docker compose down`) tekrar başlatsanız bile volume kalır, dolayısıyla **tablolar ve kayıtlar kaybolmaz**.
-- Volume'u da silmek isterseniz: `docker compose down -v`.
-
-Volume'u incelemek için:
-
-```bash
-docker volume ls
-docker volume inspect mini-health-tracker-pgdata
-```
-
-> **Not:** Önceki sürümde veriler `/app/data` altında, SQLite dosyası olarak duruyordu. Postgres'e geçince veri artık `db` container'ının yönettiği volume'da yaşıyor; `app` container'ında kalıcı veri tutmuyoruz.
+Detay: [docs/ARCHITECTURE.md §API](docs/ARCHITECTURE.md).
 
 ---
 
-### 4) Docker Compose nedir?
+## Güvenlik notları
 
-**Docker Compose**, birden fazla servisi (container) tek bir YAML dosyasıyla tanımlayıp **tek komutla** ayağa kaldırmayı sağlar.
-
-Tipik kullanım:
-
-- Web uygulaması + veritabanı + cache gibi servisleri birlikte çalıştırmak.
-- Geliştirme ortamını hızlıca kurmak.
-
-**Bu projede:**
-
-`docker-compose.yml` dosyası **iki servis** ve **bir volume** tanımlar:
-
-```yaml
-services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: health
-      POSTGRES_PASSWORD: healthpass
-      POSTGRES_DB: healthdb
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U health -d healthdb"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  app:
-    build: .
-    environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: health
-      DB_PASSWORD: healthpass
-      DB_NAME: healthdb
-    ports:
-      - "3000:3000"
-    depends_on:
-      db:
-        condition: service_healthy
-
-volumes:
-  postgres-data:
-    name: mini-health-tracker-pgdata
-```
-
-**Akış:**
-
-1. `docker compose up -d` → `db` imajı pull edilir, `app` imajı build edilir.
-2. Önce `db` container'ı başlatılır; `healthcheck` ile hazır olması beklenir.
-3. `app` container'ı başlatılır; `depends_on: condition: service_healthy` sayesinde Postgres gerçekten hazır olduktan sonra ayağa kalkar.
-4. `app`, `DB_HOST=db` üzerinden Postgres'e bağlanır.
-5. Uygulama, başlatılırken `records` tablosunu yoksa oluşturur (`CREATE TABLE IF NOT EXISTS`).
-
-### 🆕 Bu projede öğrenilecek ek Docker kavramları
-
-#### Servisler arası iletişim (Compose DNS)
-
-`docker-compose.yml`'de `app` servisi, `DB_HOST=db` env değişkeniyle Postgres'e bağlanır. Compose, servis isimlerini otomatik olarak container IP'lerine çözen **dahili bir DNS** sağlar. Bu sayede IP adreslerini bilmemize gerek kalmaz.
-
-#### `depends_on` + `condition: service_healthy`
-
-`depends_on` tek başına "diğer servis **başlatıldıktan sonra** başla" demektir; ama Postgres **başlatıldı** demek, henüz sorgu kabul ediyor demek değildir. Bu yüzden:
-
-- `db` servisinde bir **healthcheck** tanımladık: `pg_isready` ile Postgres'in hazır olup olmadığını 5 saniyede bir yokluyoruz.
-- `app` servisinde `depends_on: db: condition: service_healthy` diyerek **Postgres gerçekten sorgu kabul edene kadar** uygulamanın başlamasını engelledik.
-
-Bu pattern, "race condition" (yarış durumu) hatalarını önler.
-
-#### `environment` ile konfigürasyon
-
-Uygulamanın hangi DB'ye, hangi kullanıcıyla bağlanacağı **kodda değil**, ortam değişkenlerinde tanımlı. Bu sayede:
-
-- Aynı imajı farklı ortamlarda (dev / staging / prod) sorunsuz kullanabilirsiniz.
-- Şifreler kodun içinde dolaşmaz.
-
-#### Multi-container kurulumda volume yeri
-
-Postgres volume'u `app` servisine değil, **`db` servisine** bağlı. Çünkü kalıcı veriyi yöneten servisin kendisi. `app` geçici bir istemci; onun yeniden başlatılması veriyi etkilememeli.
+- **Access token** yalnız memory'de (Zustand). `localStorage`'a yazılmaz → XSS
+  etkisi sınırlı.
+- **Refresh token** DB'de bcrypt(10) ile hash'li, `httpOnly; SameSite=Strict`
+  cookie. `Secure` flag prod'da açık.
+- **Refresh rotation**: her `/auth/refresh` eski token'ı revoke eder ve yenisini
+  üretir. Reuse tüm session'ı öldürür (yeniden login gerekir).
+- **Rate limit**: auth endpoint'leri 5/15dk, global 100/15dk. Redis varsa
+  dağıtık, yoksa in-memory.
+- **Multi-user isolation**: tüm sorgular `user_id` filtresi. Cross-user
+  read/update/delete 404 döner (bilgi sızdırmaz). `backend/tests/records.test.ts`
+  ile doğrulanır.
+- **Veritabanı izolasyonu**: `data_net: internal: true`. DB ve Redis internete
+  çıkamaz, dışarıdan port açılmaz.
+- **CORS**: origin allowlist zorunlu, `credentials: true` sadece allowlist
+  origin'leri için.
+- **Helmet**: güvenlik header'ları varsayılan policy ile.
+- **Gizli anahtar yönetimi**: tüm secret'lar `.env` üzerinden, repoya
+  commit edilmez. CI'da secret manager kullan.
+- **bcrypt rounds**: prod için 12, küçük VM'ler için 10 yeterli.
+- **E-posta / reset**: SMTP yapılandırılmamışsa `forgot` reset token'ını
+  response'da döner (dev convenience). Prod'da mutlaka SMTP ekle ve bu fallback'i
+  kaldır.
 
 ---
 
-## 🛠️ Bu Projede Öne Çıkan Docker Detayları
+## Yapılan Docker özellikleri
 
-### Basit (tek-aşamalı) Dockerfile
+Bu proje Docker'ı bir öğrenme aracı olarak da kullanır:
 
-Önceki sürümde `better-sqlite3` native modül olduğu için multi-stage build gerekliydi. `pg` paketi saf JavaScript olduğundan artık tek-aşamalı basit bir imaj yeterli:
-
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm install --omit=dev
-COPY server.js ./
-COPY public ./public
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
-  CMD wget --quiet --tries=1 --spider http://localhost:3000/ || exit 1
-CMD ["node", "server.js"]
-```
-
-### HEALTHCHECK
-
-`app` imajında her 30 saniyede `localhost:3000` adresine istek atılır; alamazsa container **unhealthy** olarak işaretlenir. `docker compose ps` ile durumu görebilirsiniz.
-
-### Volume ile kalıcılık
-
-Postgres verileri `/var/lib/postgresql/data` volume'unda. Container silinse bile volume kalır, veri korunur.
-
-### Port yönlendirme (sadece app)
-
-`app` için `ports: ["3000:3000"]` ile dış dünyaya açılır. `db` host'a açılmaz — yalnızca compose iç ağından erişilir. Bu, **en küçük yetki prensibi** (least privilege) için iyi bir örnek.
+- **Multi-stage builds**: backend (`node:20-alpine` builder → runner, non-root
+  `app` user, tini), frontend (builder → `nginx:1.27-alpine` static),
+  nginx (`nginx:alpine`).
+- **İki ağ segmentasyonu**: `app_net` (frontend + backend + nginx) ve
+  `data_net` (DB + Redis + backend) — backend köprü görevi görür.
+- **Healthcheck'ler** her serviste + `depends_on: condition: service_healthy`.
+- **Resource limit'ler** her serviste (`cpus`, `memory`).
+- **Log rotation**: `json-file` driver, max 10 MB × 3 dosya.
+- **Named volume** `ht-pgdata` DB persistence için.
+- **Production hardening**: non-root user, `trust proxy: 1` (nginx arkasında
+  doğru IP), `internal: true` data ağı.
 
 ---
 
-## 🧪 Kendiniz Deneyin
+## Roadmap
 
-Eğitim amaçlı birkaç öneri:
+Şu anki kapsam dışı (backlog):
 
-1. **Container'ı silip verinin kaldığını görün:**
-   ```bash
-   docker compose down
-   docker compose up -d
-   # http://localhost:3000 adresinde kayıtlar hâlâ orada mı?
-   ```
+- Wearable entegrasyonu (Apple Health, Google Fit, Garmin)
+- Gerçek zamanlı (WebSocket / SSE) push
+- Gelişmiş tıbbi modüller (ilaç hatırlatma, reçete OCR, doktor portalı)
+- Multi-tenant / organizasyon
+- GraphQL veya gRPC API
+- Kubernetes / Helm chart
+- PWA offline mode
+- AI-generated insights (anomali tespiti)
 
-2. **Volume'u da silip verinin gittiğini görün:**
-   ```bash
-   docker compose down -v
-   docker compose up -d
-   # Bu sefer boş bir liste göreceksiniz.
-   ```
-
-3. **Postgres'e doğrudan bağlanıp tabloyu inceleyin:**
-   ```bash
-   docker compose exec db psql -U health -d healthdb
-   \dt               # tabloları listele
-   SELECT * FROM records;
-   \q
-   ```
-
-4. **Uygulama container'ına girip env değişkenlerini inceleyin:**
-   ```bash
-   docker compose exec app sh
-   env | grep DB_
-   exit
-   ```
-
-5. **Servislerin başlatılma sırasını gözlemleyin:**
-   ```bash
-   docker compose up
-   # (Ctrl+C ile çıkın; -d kullanmadan çalıştırırsanız logları anlık görürsünüz)
-   # "db healthy" mesajından SONRA app'in ayağa kalktığına dikkat edin.
-   ```
-
-6. **Sadece tek bir servisi yeniden başlatın:**
-   ```bash
-   docker compose restart app
-   ```
+Bunlar mevcut REST API üzerine eklenebilir; şema geriye dönük uyumlu tutulur.
 
 ---
 
-## 🔄 Eski SQLite Sürümünden Farklar
+## Lisans
 
-| Konu | SQLite sürümü | PostgreSQL sürümü |
-|---|---|---|
-| Veritabanı | Tek dosya (`health.db`) | Ayrı container (`db`) |
-| Volume | `app` servisinde (`/app/data`) | `db` servisinde (`/var/lib/postgresql/data`) |
-| Servis sayısı | 1 | 2 |
-| Başlatma sırası | Yok | `depends_on` + healthcheck |
-| Şema kurulumu | Dosya yoksa otomatik | Uygulama başlarken `CREATE TABLE IF NOT EXISTS` |
-| Kütüphane | `better-sqlite3` (native) | `pg` (saf JS) |
-| Dockerfile | Multi-stage (derleme araçları gerekiyordu) | Tek-aşamalı |
-
----
-
-## 📝 Özet
-
-| Kavram | Tek cümle |
-|---|---|
-| **Image** | Çalıştırılmaya hazır, değişmez bir uygulama kalıbı. |
-| **Container** | Image'ın çalışan, izole bir örneği. |
-| **Volume** | Container silinse bile yaşayan kalıcı veri alanı. |
-| **Compose** | Birden fazla servisi tek bir YAML ile tanımlayıp tek komutla yönetmek. |
-| **`depends_on` + healthcheck** | Bir servis hazır olmadan diğerini başlatmamak için kullanılan güvenli başlatma düzeni. |
-| **Compose DNS** | Servis isimlerini (`db` gibi) otomatik olarak container IP'lerine çözen dahili isim çözümü. |
-
-İyi öğrenmeler! 🎓
+MIT (veya tercihe göre değiştirilir).
