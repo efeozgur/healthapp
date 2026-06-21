@@ -144,6 +144,11 @@ services:
 
   # ----------------------------------------------------------------------
   # Nginx — only host port exposure. Public entry point.
+  #
+  # HOST_PORT controls the host-side port so multiple Docker apps can
+  # coexist on the same VDS (e.g. 4000 for this app, 4001 for the next).
+  # Override in `.env`:
+  #   HOST_PORT=4001   # host listens on 4001, still mapped to container 80
   # ----------------------------------------------------------------------
   nginx:
     build:
@@ -152,8 +157,8 @@ services:
     container_name: ht-nginx
     restart: unless-stopped
     ports:
-      - "80:80"
-      # - "443:443"   # uncomment when TLS certs are mounted
+      - "${HOST_PORT:-4000}:80"
+      # - "${HOST_PORT:-4000}:443"   # uncomment when TLS certs are mounted
     depends_on:
       backend:
         condition: service_healthy

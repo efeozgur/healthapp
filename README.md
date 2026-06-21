@@ -45,10 +45,10 @@ docker compose up -d --build
 
 # 3) Tüm servisler "healthy" olunca:
 docker compose ps
-curl -s http://localhost/api/healthz
+curl -s http://localhost:4000/api/healthz
 # {"status":"ok","uptime":12.3}
 
-# Tarayıcıdan http://localhost/ → Kayıt ekranı
+# Tarayıcıdan http://localhost:4000/ → Kayıt ekranı
 ```
 
 İlk kullanıcıyı UI'dan `Sign up` ile oluştur. Kayıt sırasında varsayılan
@@ -56,11 +56,55 @@ kategoriler (General, Sport, Sleep, Blood Pressure) otomatik seed'lenir.
 
 ---
 
+## Production deployment
+
+### Standart port yapısı
+
+Bu proje **ters proxy mimarisine** uygundur:
+
+- Sunucuda birden fazla Docker uygulaması farklı portlarda çalışır
+  (4000, 4001, 4002, …).
+- Reverse proxy (Nginx, Caddy, Traefik vb.) subdomain'leri ilgili
+  portlara yönlendirir: `app.example.com → 127.0.0.1:4000`,
+  `api.example.com → 127.0.0.1:4001`.
+- Her uygulamanın kendi `nginx` container'ı kendi iç portunu (80)
+  dinler; sadece **host portu** değişir.
+
+### Varsayılan host portu: **4000**
+
+`docker-compose.yml` nginx servisi:
+
+```yaml
+ports:
+  - "${HOST_PORT:-4000}:80"
+```
+
+`.env` içinde farklı bir port belirleyebilirsin:
+
+```dotenv
+HOST_PORT=4001   # bu uygulama 4001'den yayınlanır
+```
+
+### Production güncelleme
+
+Mevcut bir deployment'ı güncellemek için:
+
+```bash
+git pull
+docker compose up -d --build --force-recreate
+```
+
+- `--build` imajları yeniden oluşturur
+- `--force-recreate` container'ları yeniden yaratır (env değişiklikleri,
+  imaj güncellemeleri ve host port değişiklikleri için gerekli)
+
+---
+
 ## Servisler ve portlar
 
-| Servis    | Host port | İç port  | Ağ            | Notlar                                       |
-|-----------|-----------|----------|---------------|----------------------------------------------|
-| nginx     | 80, 443   | 80       | app_net       | Tek public giriş noktası, TLS-ready          |
+| Servis    | Host port (varsayılan) | İç port  | Ağ            | Notlar                                       |
+|-----------|------------------------|----------|---------------|----------------------------------------------|
+| nginx     | **4000** (`HOST_PORT` ile değişir) | 80       | app_net       | Tek public giriş noktası, TLS-ready          |
 | frontend  | —         | 80       | app_net       | Built static SPA + internal nginx            |
 | backend   | —         | 4000     | app_net+data  | Express API                                  |
 | postgres  | —         | 5432     | **data_net** (internal) | Hiçbir host port'a açılmaz          |
@@ -90,6 +134,7 @@ nginx üzerinden gelir.
 | `REDIS_URL` | — | opsiyonel | Boşsa backend in-memory limiter kullanır |
 | `LOG_LEVEL` | — | `info` | `fatal\|error\|warn\|info\|debug\|trace` |
 | `APP_PUBLIC_URL` | — | `http://localhost` | Reset e-postalarındaki link kökü |
+| `HOST_PORT` | — | `4000` | Nginx'in host'a açtığı port. Aynı VDS'de birden fazla uygulama için 4001, 4002, … |
 
 > `.env` repoya commit edilmez (`.gitignore`'da). Üretimde secret manager veya
 > `docker compose --env-file` kullan.

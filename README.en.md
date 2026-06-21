@@ -45,10 +45,10 @@ docker compose up -d --build
 
 # 3) Once every service reports "healthy":
 docker compose ps
-curl -s http://localhost/api/healthz
+curl -s http://localhost:4000/api/healthz
 # {"status":"ok","uptime":12.3}
 
-# Open http://localhost/ in a browser → Sign-up screen
+# Open http://localhost:4000/ in a browser → Sign-up screen
 ```
 
 Create your first user through the UI. On register, default categories (General,
@@ -56,11 +56,55 @@ Sport, Sleep, Blood Pressure) are auto-seeded.
 
 ---
 
+## Production deployment
+
+### Standard port layout
+
+This project follows a **reverse-proxy-friendly** convention:
+
+- Multiple Docker apps on the same VDS each run on a different host port
+  (4000, 4001, 4002, …).
+- A reverse proxy (Nginx, Caddy, Traefik, …) forwards subdomains to those
+  ports: `app.example.com → 127.0.0.1:4000`,
+  `api.example.com → 127.0.0.1:4001`.
+- Each app's own `nginx` container listens on its inner port (80); only
+  the **host-side port** changes per app.
+
+### Default host port: **4000**
+
+The `nginx` service in `docker-compose.yml`:
+
+```yaml
+ports:
+  - "${HOST_PORT:-4000}:80"
+```
+
+Override the port per app via `.env`:
+
+```dotenv
+HOST_PORT=4001   # this app publishes on 4001
+```
+
+### Updating a production deployment
+
+To pull the latest changes and rebuild:
+
+```bash
+git pull
+docker compose up -d --build --force-recreate
+```
+
+- `--build` rebuilds the images
+- `--force-recreate` re-creates the containers (required for env changes,
+  image updates, and host-port changes to take effect)
+
+---
+
 ## Services and ports
 
-| Service   | Host port | Inner port | Network           | Notes                                       |
-|-----------|-----------|------------|-------------------|---------------------------------------------|
-| nginx     | 80, 443   | 80         | app_net           | Single public entry, TLS-ready              |
+| Service   | Host port (default) | Inner port | Network           | Notes                                       |
+|-----------|---------------------|------------|-------------------|---------------------------------------------|
+| nginx     | **4000** (configurable via `HOST_PORT`) | 80 | app_net | Single public entry, TLS-ready |
 | frontend  | —         | 80         | app_net           | Built static SPA + internal nginx           |
 | backend   | —         | 4000       | app_net + data    | Express API                                 |
 | postgres  | —         | 5432       | **data_net** (internal) | No host port exposed                  |
@@ -90,6 +134,7 @@ All external traffic comes through nginx.
 | `REDIS_URL` | — | optional | If empty, backend uses an in-memory limiter |
 | `LOG_LEVEL` | — | `info` | `fatal\|error\|warn\|info\|debug\|trace` |
 | `APP_PUBLIC_URL` | — | `http://localhost` | Root URL used in reset e-mails |
+| `HOST_PORT` | — | `4000` | Host port nginx publishes on. Use 4001, 4002, … when running multiple apps on the same VDS. |
 
 > `.env` is gitignored. In production, prefer a secret manager or `docker
 > compose --env-file`.
